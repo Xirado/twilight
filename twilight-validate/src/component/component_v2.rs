@@ -628,7 +628,8 @@ pub fn collapsible_item(item: &CollapsibleItem) -> Result<(), ComponentValidatio
             CollapsibleItemComponent::TextDisplay(td) => text_display(td)?,
             CollapsibleItemComponent::Section(s) => section(s)?,
             CollapsibleItemComponent::MediaGallery(mg) => media_gallery(mg)?,
-            CollapsibleItemComponent::Separator(_) | CollapsibleItemComponent::File(_) => {}
+            CollapsibleItemComponent::Separator(_) | CollapsibleItemComponent::File(_) => {},
+            CollapsibleItemComponent::Unknown(_) => todo!(),
         }
     }
 

@@ -64,7 +64,10 @@ use serde::{
     ser::{Error as SerError, SerializeStruct},
 };
 use serde_value::{DeserializerError, Value};
-use std::fmt::{Formatter, Result as FmtResult};
+use std::{
+    error::Error,
+    fmt::{Display, Formatter, Result as FmtResult},
+};
 
 /// Interactive message element.
 ///
@@ -1298,6 +1301,177 @@ impl<'de> Visitor<'de> for ComponentVisitor {
 }
 
 impl Serialize for Component {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        ComponentRef::from(self).serialize(serializer)
+    }
+}
+
+/// A shared reference to a '[Component]'
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum ComponentRef<'a> {
+    /// Top level, non-interactive container of other (non action row) components.
+    ActionRow(&'a ActionRow),
+    /// Clickable item that renders below messages.
+    Button(&'a Button),
+    /// A selectable checkbox in a modal
+    Checkbox(&'a Checkbox),
+    /// A group of selectable checkboxes in a modal
+    CheckboxGroup(&'a CheckboxGroup),
+    /// A color picker in a modal
+    ColorPicker(&'a ColorPicker),
+    /// A group of selectable radio buttons in a modal
+    RadioGroup(&'a RadioGroup),
+    /// Container that visually groups a set of components.
+    Container(&'a Container),
+    /// Displays an attached file.
+    File(&'a FileDisplay),
+    /// Allows uploading files in a modal.
+    FileUpload(&'a FileUpload),
+    /// Wrapper for modal components providing a label and an optional description.
+    Label(&'a Label),
+    /// Display images and other media.
+    MediaGallery(&'a MediaGallery),
+    /// Container to display text alongside an accessory component.
+    Section(&'a Section),
+    /// Dropdown-style item that renders below messages.
+    SelectMenu(&'a SelectMenu),
+    /// Component to add vertical padding between other components.
+    Separator(&'a Separator),
+    /// Markdown text.
+    TextDisplay(&'a TextDisplay),
+    /// Pop-up item that renders on modals.
+    TextInput(&'a TextInput),
+    /// Small image that can be used as an accessory.
+    Thumbnail(&'a Thumbnail),
+    /// Overflow menu containing groups of menu action items.
+    OverflowMenu(&'a OverflowMenu),
+    /// Action item within an overflow menu group.
+    MenuActionItem(&'a MenuActionItem),
+    /// Collapsible section that users can toggle to show/hide nested components.
+    Collapsible(&'a Collapsible),
+    /// Variant value is unknown to the library.
+    Unknown(u8),
+}
+
+macro_rules! component_subset {
+    (
+        $(#[$meta:meta])*
+        $Name:ident {
+            $(
+                $(#[$variant_meta:meta])*
+                $V:ident($T:ty)
+            ),* $(,)?
+        }
+    ) => {
+        $(#[$meta])*
+        #[derive(Clone, Debug, Eq, Hash, PartialEq)]
+        pub enum $Name {
+           $(
+                $(#[$variant_meta])*
+                $V($T),
+            )*
+            /// Variant value is unknown to the library
+            Unknown(u8),
+        }
+
+        impl $Name {
+            /// Type of component that this is.
+            pub const fn kind(&self) -> ComponentType {
+                match self {
+                    $(Self::$V(_) => ComponentType::$V,)*
+                    Self::Unknown(k) => ComponentType::Unknown(*k),
+                }
+            }
+
+            fn from_component_lossy(component: $crate::channel::message::component::Component) -> Self {
+                Self::try_from(component)
+                    .unwrap_or_else(|e| Self::Unknown(e.component().kind().into()))
+            }
+        }
+
+        $(impl From<$T> for $Name {
+            fn from(x: $T) -> Self { Self::$V(x) }
+        })*
+
+        impl<'a> From<&'a $Name> for $crate::channel::message::component::ComponentRef<'a> {
+            fn from(c: &'a $Name) -> Self {
+                match c {
+                    $($Name::$V(x) => Self::$V(x),)*
+                    $Name::Unknown(k) => Self::Unknown(*k),
+                }
+            }
+        }
+
+        impl From<$Name> for $crate::channel::message::component::Component {
+            fn from(c: $Name) -> Self {
+                match c {
+                    $($Name::$V(x) => Self::$V(x),)*
+                    $Name::Unknown(k) => Self::Unknown(k),
+                }
+            }
+        }
+
+        impl TryFrom<$crate::channel::message::component::Component> for $Name {
+            type Error = $crate::channel::message::component::ComponentConversionError;
+            fn try_from(c: $crate::channel::message::component::Component) -> Result<$Name, Self::Error> {
+                match c {
+                    $($crate::channel::message::component::Component::$V(x) => Ok(Self::$V(x)),)*
+                    other => Err($crate::channel::message::component::ComponentConversionError {
+                        component: Box::new(other),
+                        kind: $crate::channel::message::component::ComponentConversionErrorType::NotASubset {
+                            target: stringify!($Name),
+                        },
+                        source: None,
+                    })
+                }
+            }
+        }
+
+        impl ::serde::Serialize for $Name {
+            fn serialize<S: ::serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+                $crate::channel::message::component::ComponentRef::from(self).serialize(s)
+            }
+        }
+
+        impl<'de> ::serde::Deserialize<'de> for $Name {
+            fn deserialize<D: ::serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                $crate::channel::message::component::Component::deserialize(deserializer).map(Self::from_component_lossy)
+            }
+        }
+    };
+}
+
+pub(super) use component_subset;
+
+impl<'a> From<&'a Component> for ComponentRef<'a> {
+    fn from(value: &'a Component) -> Self {
+        match value {
+            Component::ActionRow(c) => ComponentRef::ActionRow(c),
+            Component::Button(c) => ComponentRef::Button(c),
+            Component::Checkbox(c) => ComponentRef::Checkbox(c),
+            Component::CheckboxGroup(c) => ComponentRef::CheckboxGroup(c),
+            Component::ColorPicker(c) => ComponentRef::ColorPicker(c),
+            Component::RadioGroup(c) => ComponentRef::RadioGroup(c),
+            Component::Container(c) => ComponentRef::Container(c),
+            Component::File(c) => ComponentRef::File(c),
+            Component::FileUpload(c) => ComponentRef::FileUpload(c),
+            Component::Label(c) => ComponentRef::Label(c),
+            Component::MediaGallery(c) => ComponentRef::MediaGallery(c),
+            Component::Section(c) => ComponentRef::Section(c),
+            Component::SelectMenu(c) => ComponentRef::SelectMenu(c),
+            Component::Separator(c) => ComponentRef::Separator(c),
+            Component::TextDisplay(c) => ComponentRef::TextDisplay(c),
+            Component::TextInput(c) => ComponentRef::TextInput(c),
+            Component::Thumbnail(c) => ComponentRef::Thumbnail(c),
+            Component::OverflowMenu(c) => ComponentRef::OverflowMenu(c),
+            Component::MenuActionItem(c) => ComponentRef::MenuActionItem(c),
+            Component::Collapsible(c) => ComponentRef::Collapsible(c),
+            Component::Unknown(k) => ComponentRef::Unknown(*k),
+        }
+    }
+}
+
+impl Serialize for ComponentRef<'_> {
     #[allow(clippy::too_many_lines)]
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let len = match self {
@@ -1307,7 +1481,7 @@ impl Serialize for Component {
             //
             // Optional fields:
             // - id
-            Component::ActionRow(row) => 2 + usize::from(row.id.is_some()),
+            ComponentRef::ActionRow(row) => 2 + usize::from(row.id.is_some()),
             // Required fields:
             // - type
             // - style
@@ -1320,7 +1494,7 @@ impl Serialize for Component {
             // - label
             // - url
             // - sku_id
-            Component::Button(button) => {
+            ComponentRef::Button(button) => {
                 2 + usize::from(button.custom_id.is_some())
                     + usize::from(button.disabled)
                     + usize::from(button.emoji.is_some())
@@ -1343,7 +1517,7 @@ impl Serialize for Component {
             // - min_values
             // - placeholder
             // - required
-            Component::SelectMenu(select_menu) => {
+            ComponentRef::SelectMenu(select_menu) => {
                 // We ignore text menus that don't include the `options` field, as those are
                 // detected later in the serialization process
                 2 + usize::from(select_menu.channel_types.is_some())
@@ -1370,7 +1544,7 @@ impl Serialize for Component {
             // - required
             // - value
             #[allow(deprecated)]
-            Component::TextInput(text_input) => {
+            ComponentRef::TextInput(text_input) => {
                 3 + usize::from(text_input.label.is_some())
                     + usize::from(text_input.max_length.is_some())
                     + usize::from(text_input.min_length.is_some())
@@ -1384,20 +1558,22 @@ impl Serialize for Component {
             // - content
             // Optional fields:
             // - id
-            Component::TextDisplay(text_display) => 2 + usize::from(text_display.id.is_some()),
+            ComponentRef::TextDisplay(text_display) => 2 + usize::from(text_display.id.is_some()),
             // Required fields:
             // - type
             // - items
             // Optional fields:
             // - id
-            Component::MediaGallery(media_gallery) => 2 + usize::from(media_gallery.id.is_some()),
+            ComponentRef::MediaGallery(media_gallery) => {
+                2 + usize::from(media_gallery.id.is_some())
+            }
             // Required fields:
             // - type
             // Optional fields:
             // - id
             // - divider
             // - spacing
-            Component::Separator(separator) => {
+            ComponentRef::Separator(separator) => {
                 1 + usize::from(separator.divider.is_some())
                     + usize::from(separator.spacing.is_some())
                     + usize::from(separator.id.is_some())
@@ -1408,7 +1584,7 @@ impl Serialize for Component {
             // Optional fields:
             // - id
             // - spoiler
-            Component::File(file) => {
+            ComponentRef::File(file) => {
                 2 + usize::from(file.spoiler.is_some()) + usize::from(file.id.is_some())
             }
             // Required fields:
@@ -1417,7 +1593,7 @@ impl Serialize for Component {
             // - accessory
             // Optional fields:
             // - id
-            Component::Section(section) => 3 + usize::from(section.id.is_some()),
+            ComponentRef::Section(section) => 3 + usize::from(section.id.is_some()),
             // Required fields:
             // - type
             // - components
@@ -1425,7 +1601,7 @@ impl Serialize for Component {
             // - id
             // - accent_color
             // - spoiler
-            Component::Container(container) => {
+            ComponentRef::Container(container) => {
                 2 + usize::from(container.accent_color.is_some())
                     + usize::from(container.spoiler.is_some())
                     + usize::from(container.id.is_some())
@@ -1438,7 +1614,7 @@ impl Serialize for Component {
             // - description
             // - spoiler
             // - size
-            Component::Thumbnail(thumbnail) => {
+            ComponentRef::Thumbnail(thumbnail) => {
                 2 + usize::from(thumbnail.spoiler.is_some())
                     + usize::from(thumbnail.description.is_some())
                     + usize::from(thumbnail.id.is_some())
@@ -1451,7 +1627,7 @@ impl Serialize for Component {
             // Optional fields:
             // - id
             // - description
-            Component::Label(label) => {
+            ComponentRef::Label(label) => {
                 3 + usize::from(label.description.is_some()) + usize::from(label.id.is_some())
             }
             // Required fields:
@@ -1463,14 +1639,14 @@ impl Serialize for Component {
             // - max_values
             // - file_types
             // - required
-            Component::FileUpload(file_upload) => {
+            ComponentRef::FileUpload(file_upload) => {
                 2 + usize::from(file_upload.min_values.is_some())
                     + usize::from(file_upload.max_values.is_some())
                     + usize::from(file_upload.required.is_some())
                     + usize::from(file_upload.id.is_some())
                     + usize::from(file_upload.file_types.is_some())
             }
-            Component::CheckboxGroup(checkbox_group) => {
+            ComponentRef::CheckboxGroup(checkbox_group) => {
                 3 + usize::from(checkbox_group.id.is_some())
                     + usize::from(checkbox_group.min_values.is_some())
                     + usize::from(checkbox_group.max_values.is_some())
@@ -1484,11 +1660,11 @@ impl Serialize for Component {
             // Optional fields:
             // - id
             // - required
-            Component::RadioGroup(radio_group) => {
+            ComponentRef::RadioGroup(radio_group) => {
                 3 + usize::from(radio_group.id.is_some())
                     + usize::from(radio_group.required.is_some())
             }
-            Component::Checkbox(checkbox) => {
+            ComponentRef::Checkbox(checkbox) => {
                 2 + usize::from(checkbox.id.is_some()) + usize::from(checkbox.default.is_some())
             }
             // Required fields:
@@ -1499,7 +1675,7 @@ impl Serialize for Component {
             // - id
             // - default
             // - required
-            Component::ColorPicker(color_picker) => {
+            ComponentRef::ColorPicker(color_picker) => {
                 3 + usize::from(color_picker.id.is_some())
                     + usize::from(color_picker.default.is_some())
             }
@@ -1509,7 +1685,9 @@ impl Serialize for Component {
             //
             // Optional fields:
             // - id
-            Component::OverflowMenu(overflow_menu) => 2 + usize::from(overflow_menu.id.is_some()),
+            ComponentRef::OverflowMenu(overflow_menu) => {
+                2 + usize::from(overflow_menu.id.is_some())
+            }
             // Required fields:
             // - type
             // - label
@@ -1522,7 +1700,7 @@ impl Serialize for Component {
             // - description
             // - emoji
             // - url
-            Component::MenuActionItem(menu_action_item) => {
+            ComponentRef::MenuActionItem(menu_action_item) => {
                 3 + usize::from(menu_action_item.custom_id.is_some())
                     + usize::from(menu_action_item.disabled)
                     + usize::from(menu_action_item.description.is_some())
@@ -1536,16 +1714,16 @@ impl Serialize for Component {
             //
             // Optional fields:
             // - id
-            Component::Collapsible(collapsible) => 2 + usize::from(collapsible.id.is_some()),
+            ComponentRef::Collapsible(collapsible) => 2 + usize::from(collapsible.id.is_some()),
             // We are dropping fields here but nothing we can do about that for
             // the time being.
-            Component::Unknown(_) => 1,
+            ComponentRef::Unknown(_) => 1,
         };
 
-        let mut state = serializer.serialize_struct("Component", len)?;
+        let mut state = serializer.serialize_struct("ComponentRef", len)?;
 
         match self {
-            Component::ActionRow(action_row) => {
+            ComponentRef::ActionRow(action_row) => {
                 state.serialize_field("type", &ComponentType::ActionRow)?;
                 if let Some(id) = action_row.id {
                     state.serialize_field("id", &id)?;
@@ -1553,7 +1731,7 @@ impl Serialize for Component {
 
                 state.serialize_field("components", &action_row.components)?;
             }
-            Component::Button(button) => {
+            ComponentRef::Button(button) => {
                 state.serialize_field("type", &ComponentType::Button)?;
                 if let Some(id) = button.id {
                     state.serialize_field("id", &id)?;
@@ -1585,7 +1763,7 @@ impl Serialize for Component {
                     state.serialize_field("sku_id", &button.sku_id)?;
                 }
             }
-            Component::SelectMenu(select_menu) => {
+            ComponentRef::SelectMenu(select_menu) => {
                 match &select_menu.kind {
                     SelectMenuType::Text => {
                         state.serialize_field("type", &ComponentType::TextSelectMenu)?;
@@ -1656,7 +1834,7 @@ impl Serialize for Component {
                     state.serialize_field("required", &select_menu.required)?;
                 }
             }
-            Component::TextInput(text_input) => {
+            ComponentRef::TextInput(text_input) => {
                 state.serialize_field("type", &ComponentType::TextInput)?;
                 if let Some(id) = text_input.id {
                     state.serialize_field("id", &id)?;
@@ -1693,7 +1871,7 @@ impl Serialize for Component {
                     state.serialize_field("value", &text_input.value)?;
                 }
             }
-            Component::TextDisplay(text_display) => {
+            ComponentRef::TextDisplay(text_display) => {
                 state.serialize_field("type", &ComponentType::TextDisplay)?;
                 if let Some(id) = text_display.id {
                     state.serialize_field("id", &id)?;
@@ -1701,7 +1879,7 @@ impl Serialize for Component {
 
                 state.serialize_field("content", &text_display.content)?;
             }
-            Component::MediaGallery(media_gallery) => {
+            ComponentRef::MediaGallery(media_gallery) => {
                 state.serialize_field("type", &ComponentType::MediaGallery)?;
                 if let Some(id) = media_gallery.id {
                     state.serialize_field("id", &id)?;
@@ -1709,7 +1887,7 @@ impl Serialize for Component {
 
                 state.serialize_field("items", &media_gallery.items)?;
             }
-            Component::Separator(separator) => {
+            ComponentRef::Separator(separator) => {
                 state.serialize_field("type", &ComponentType::Separator)?;
                 if let Some(id) = separator.id {
                     state.serialize_field("id", &id)?;
@@ -1721,7 +1899,7 @@ impl Serialize for Component {
                     state.serialize_field("spacing", spacing)?;
                 }
             }
-            Component::File(file) => {
+            ComponentRef::File(file) => {
                 state.serialize_field("type", &ComponentType::File)?;
                 if let Some(id) = file.id {
                     state.serialize_field("id", &id)?;
@@ -1732,7 +1910,7 @@ impl Serialize for Component {
                     state.serialize_field("spoiler", &spoiler)?;
                 }
             }
-            Component::Section(section) => {
+            ComponentRef::Section(section) => {
                 state.serialize_field("type", &ComponentType::Section)?;
                 if let Some(id) = section.id {
                     state.serialize_field("id", &id)?;
@@ -1741,7 +1919,7 @@ impl Serialize for Component {
                 state.serialize_field("components", &section.components)?;
                 state.serialize_field("accessory", &section.accessory)?;
             }
-            Component::Container(container) => {
+            ComponentRef::Container(container) => {
                 state.serialize_field("type", &ComponentType::Container)?;
                 if let Some(id) = container.id {
                     state.serialize_field("id", &id)?;
@@ -1755,7 +1933,7 @@ impl Serialize for Component {
                 }
                 state.serialize_field("components", &container.components)?;
             }
-            Component::Thumbnail(thumbnail) => {
+            ComponentRef::Thumbnail(thumbnail) => {
                 state.serialize_field("type", &ComponentType::Thumbnail)?;
                 if let Some(id) = thumbnail.id {
                     state.serialize_field("id", &id)?;
@@ -1772,7 +1950,7 @@ impl Serialize for Component {
                     state.serialize_field("size", &size)?;
                 }
             }
-            Component::Label(label) => {
+            ComponentRef::Label(label) => {
                 state.serialize_field("type", &ComponentType::Label)?;
                 if label.id.is_some() {
                     state.serialize_field("id", &label.id)?;
@@ -1785,7 +1963,7 @@ impl Serialize for Component {
                 }
                 state.serialize_field("component", &label.component)?;
             }
-            Component::FileUpload(file_upload) => {
+            ComponentRef::FileUpload(file_upload) => {
                 state.serialize_field("type", &ComponentType::FileUpload)?;
                 if file_upload.id.is_some() {
                     state.serialize_field("id", &file_upload.id)?;
@@ -1807,7 +1985,7 @@ impl Serialize for Component {
                     state.serialize_field("file_types", &file_upload.file_types)?;
                 }
             }
-            Component::CheckboxGroup(checkbox_group) => {
+            ComponentRef::CheckboxGroup(checkbox_group) => {
                 state.serialize_field("type", &ComponentType::CheckboxGroup)?;
                 if checkbox_group.id.is_some() {
                     state.serialize_field("id", &checkbox_group.id)?;
@@ -1824,7 +2002,7 @@ impl Serialize for Component {
                     state.serialize_field("required", &checkbox_group.required)?;
                 }
             }
-            Component::RadioGroup(radio_group) => {
+            ComponentRef::RadioGroup(radio_group) => {
                 state.serialize_field("type", &ComponentType::RadioGroup)?;
                 if radio_group.id.is_some() {
                     state.serialize_field("id", &radio_group.id)?;
@@ -1835,7 +2013,7 @@ impl Serialize for Component {
                     state.serialize_field("required", &radio_group.required)?;
                 }
             }
-            Component::Checkbox(checkbox) => {
+            ComponentRef::Checkbox(checkbox) => {
                 state.serialize_field("type", &ComponentType::Checkbox)?;
                 if checkbox.id.is_some() {
                     state.serialize_field("id", &checkbox.id)?;
@@ -1845,7 +2023,7 @@ impl Serialize for Component {
                     state.serialize_field("default", &checkbox.default)?;
                 }
             }
-            Component::ColorPicker(color_picker) => {
+            ComponentRef::ColorPicker(color_picker) => {
                 state.serialize_field("type", &ComponentType::ColorPicker)?;
                 if let Some(id) = color_picker.id {
                     state.serialize_field("id", &id)?;
@@ -1856,14 +2034,14 @@ impl Serialize for Component {
                 }
                 state.serialize_field("required", &color_picker.required)?;
             }
-            Component::OverflowMenu(overflow_menu) => {
+            ComponentRef::OverflowMenu(overflow_menu) => {
                 state.serialize_field("type", &ComponentType::OverflowMenu)?;
                 if let Some(id) = overflow_menu.id {
                     state.serialize_field("id", &id)?;
                 }
                 state.serialize_field("groups", &overflow_menu.groups)?;
             }
-            Component::MenuActionItem(menu_action_item) => {
+            ComponentRef::MenuActionItem(menu_action_item) => {
                 state.serialize_field("type", &ComponentType::MenuActionItem)?;
                 if let Some(id) = menu_action_item.id {
                     state.serialize_field("id", &id)?;
@@ -1888,7 +2066,7 @@ impl Serialize for Component {
                     state.serialize_field("disabled", &menu_action_item.disabled)?;
                 }
             }
-            Component::Collapsible(collapsible) => {
+            ComponentRef::Collapsible(collapsible) => {
                 state.serialize_field("type", &ComponentType::Collapsible)?;
                 if let Some(id) = collapsible.id {
                     state.serialize_field("id", &id)?;
@@ -1899,13 +2077,90 @@ impl Serialize for Component {
             // We are not serializing all fields so this will fail to
             // deserialize. But it is all that can be done to avoid losing
             // incoming messages at this time.
-            Component::Unknown(unknown) => {
+            ComponentRef::Unknown(unknown) => {
                 state.serialize_field("type", &ComponentType::Unknown(*unknown))?;
             }
         }
 
         state.end()
     }
+}
+
+/// Conversion between component-types failed
+#[derive(Debug)]
+pub struct ComponentConversionError {
+    component: Box<Component>,
+    kind: ComponentConversionErrorType,
+    source: Option<Box<dyn Error + Send + Sync>>,
+}
+
+impl ComponentConversionError {
+    /// Immutable reference to the type of error that occurred.
+    #[must_use = "retrieving the type has no effect if left unused"]
+    pub const fn kind(&self) -> &ComponentConversionErrorType {
+        &self.kind
+    }
+
+    /// Immutable reference to the component.
+    #[must_use = "retrieving the component has no effect if left unused"]
+    pub const fn component(&self) -> &Component {
+        &self.component
+    }
+
+    /// Consume the error, returning the component.
+    #[must_use = "consuming the error and retrieving the component has no effect if left unused"]
+    pub fn into_component(self) -> Box<Component> {
+        self.component
+    }
+
+    /// Consume the error, returning the source error if there is any.
+    #[must_use = "consuming the error and retrieving the source has no effect if left unused"]
+    pub fn into_source(self) -> Option<Box<dyn Error + Send + Sync>> {
+        self.source
+    }
+
+    /// Consume the error, returning the owned error type and the source error.
+    #[must_use = "consuming the error into its parts has no effect if left unused"]
+    pub fn into_parts(
+        self,
+    ) -> (
+        Box<Component>,
+        ComponentConversionErrorType,
+        Option<Box<dyn Error + Send + Sync>>,
+    ) {
+        (self.component, self.kind, self.source)
+    }
+}
+
+impl Display for ComponentConversionError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
+        match self.kind {
+            ComponentConversionErrorType::NotASubset { target, .. } => {
+                Display::fmt(&self.component.kind(), f)?;
+                f.write_str(" is not a valid ")?;
+                f.write_str(target)
+            }
+        }
+    }
+}
+
+impl Error for ComponentConversionError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        self.source
+            .as_ref()
+            .map(|source| &**source as &(dyn Error + 'static))
+    }
+}
+
+/// Type of [`ComponentConversionError`] that occurred.
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum ComponentConversionErrorType {
+    /// Component is not a subset of the target type
+    NotASubset {
+        /// The target type
+        target: &'static str,
+    },
 }
 
 #[cfg(test)]
