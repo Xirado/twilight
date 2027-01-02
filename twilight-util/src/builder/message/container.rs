@@ -1,4 +1,4 @@
-use twilight_model::channel::message::{Component, component::{Container, ContainerComponent}};
+use twilight_model::channel::message::component::{Container, ContainerComponent};
 
 /// Create a container with a builder.
 #[derive(Clone, Debug, Eq, PartialEq)]

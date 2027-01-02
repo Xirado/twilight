@@ -39,7 +39,7 @@ pub use self::{
     file_display::FileDisplay,
     file_upload::FileUpload,
     kind::ComponentType,
-    label::Label,
+    label::{Label, LabelComponent},
     media_gallery::{MediaGallery, MediaGalleryItem},
     menu_action_item::{MenuActionItem, MenuActionItemStyle},
     overflow_menu::{OverflowMenu, OverflowMenuGroup},
@@ -661,7 +661,7 @@ impl<'de> Visitor<'de> for ComponentVisitor {
         let mut media: Option<UnfurledMediaItem> = None;
         let mut description: Option<Option<String>> = None;
         let mut accent_color: Option<Option<u32>> = None;
-        let mut component: Option<Component> = None;
+        let mut component: Option<Value> = None;
         let mut file_types: Option<Option<Vec<String>>> = None;
         let mut size: Option<ThumbnailSize> = None;
 
@@ -1128,7 +1128,10 @@ impl<'de> Visitor<'de> for ComponentVisitor {
                 let label = label
                     .flatten()
                     .ok_or_else(|| DeError::missing_field("label"))?;
-                let component = component.ok_or_else(|| DeError::missing_field("component"))?;
+                let component = component
+                    .ok_or_else(|| DeError::missing_field("component"))?
+                    .deserialize_into()
+                    .map_err(DeserializerError::into_error)?;
                 Self::Value::Label(Label {
                     id,
                     label,
@@ -2510,7 +2513,7 @@ mod tests {
             id: None,
             label: "The label".to_owned(),
             description: Some("The description".to_owned()),
-            component: Box::new(Component::TextInput(TextInput {
+            component: Box::new(LabelComponent::TextInput(TextInput {
                 id: None,
                 custom_id: "The custom id".to_owned(),
                 label: None,

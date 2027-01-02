@@ -13,20 +13,19 @@ use serde::{Deserialize, Serialize};
 /// Creating a color picker inside a label:
 ///
 /// ```
-/// # use twilight_model::channel::message::Component;
-/// # use twilight_model::channel::message::component::{ColorPicker, Label};
-/// let color_picker = Component::ColorPicker(ColorPicker {
+/// # use twilight_model::channel::message::component::{ColorPicker, Label, LabelComponent};
+/// let color_picker = ColorPicker {
 ///     custom_id: "favorite_color".to_string(),
 ///     default: Some(0xFF0000), // Red
 ///     required: None,
 ///     id: None,
-/// });
+/// };
 ///
 /// let label = Label {
 ///     id: None,
 ///     label: "Choose your color".to_string(),
 ///     description: Some("Pick a color from the palette".to_string()),
-///     component: Box::new(color_picker),
+///     component: Box::new(LabelComponent::ColorPicker(color_picker)),
 /// };
 /// ```
 ///

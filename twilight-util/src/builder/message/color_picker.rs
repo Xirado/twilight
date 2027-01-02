@@ -13,17 +13,14 @@ use twilight_model::channel::message::component::ColorPicker;
 /// Creating a color picker and nesting it inside a label for use in a modal:
 ///
 /// ```
-/// use twilight_model::channel::message::Component;
 /// use twilight_util::builder::message::{ColorPickerBuilder, LabelBuilder};
 ///
 /// // Build a color picker with a default red color
-/// let color_picker = Component::ColorPicker(
-///     ColorPickerBuilder::new("favorite_color")
-///         .default(0xFF0000) // Red
-///         .required(true)
-///         .id(1)
-///         .build(),
-/// );
+/// let color_picker = ColorPickerBuilder::new("favorite_color")
+///     .default(0xFF0000) // Red
+///     .required(true)
+///     .id(1)
+///     .build();
 ///
 /// // Nest the color picker inside a label (required by Discord)
 /// let label = LabelBuilder::new("Choose your color", color_picker)

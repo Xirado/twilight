@@ -1,5 +1,4 @@
-use twilight_model::channel::message::Component;
-use twilight_model::channel::message::component::Label;
+use twilight_model::channel::message::component::{Label, LabelComponent};
 
 /// Create a label from a builder.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -8,12 +7,12 @@ pub struct LabelBuilder(Label);
 
 impl LabelBuilder {
     /// Create a new label builder.
-    pub fn new(label: impl Into<String>, component: Component) -> Self {
+    pub fn new(label: impl Into<String>, component: impl Into<LabelComponent>) -> Self {
         Self(Label {
             id: None,
             label: label.into(),
             description: None,
-            component: Box::new(component),
+            component: Box::new(component.into()),
         })
     }
 
@@ -48,6 +47,7 @@ mod tests {
     use super::*;
     use static_assertions::assert_impl_all;
     use std::fmt::Debug;
+    use twilight_model::channel::message::component::LabelComponent;
 
     assert_impl_all!(LabelBuilder: Clone, Debug, Eq, PartialEq, Send, Sync);
     assert_impl_all!(Label: From<LabelBuilder>);
@@ -58,10 +58,10 @@ mod tests {
             id: Some(42),
             label: "Label label".to_string(),
             description: Some("Label description".to_string()),
-            component: Box::new(Component::Unknown(43)),
+            component: Box::new(LabelComponent::Unknown(43)),
         };
 
-        let actual = LabelBuilder::new("Label label", Component::Unknown(43))
+        let actual = LabelBuilder::new("Label label", LabelComponent::Unknown(43))
             .description("Label description")
             .id(42)
             .build();

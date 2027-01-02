@@ -7,7 +7,10 @@ use super::{
 };
 use twilight_model::channel::message::Component;
 use twilight_model::channel::message::component::{
-    Checkbox, CheckboxGroup, Collapsible, CollapsibleItem, CollapsibleItemComponent, ColorPicker, ComponentType, Container, ContainerComponent, FileUpload, Label, MediaGallery, MediaGalleryItem, MenuActionItem, MenuActionItemStyle, OverflowMenu, RadioGroup, Section, TextDisplay, Thumbnail,
+    Checkbox, CheckboxGroup, Collapsible, CollapsibleItem, CollapsibleItemComponent, ColorPicker,
+    ComponentType, Container, ContainerComponent, FileUpload, Label, LabelComponent,
+    MediaGallery, MediaGalleryItem, MenuActionItem, MenuActionItemStyle, OverflowMenu,
+    RadioGroup, Section, TextDisplay, Thumbnail,
 };
 
 /// Maximum number of [`CheckboxGroupOption`]s in a [`CheckboxGroup`].
@@ -186,22 +189,14 @@ pub fn component_v2(component: &Component) -> Result<(), ComponentValidationErro
 ///
 /// # Errors
 ///
-/// Returns an error of type [`InvalidChildComponent`] if the provided nested
-/// component is an [`ActionRow`] or a [`Label`]. Labels cannot contain other top-level
-/// components.
-///
-/// Returns an error of type [`DisallowedChildren`] if the label contains components
-/// that are disallowed in labels.
+/// Returns an error of type [`InvalidChildComponent`] if a child component's
+/// kind is unknown to the library.
 ///
 /// Refer to [`select_menu`] for potential errors when validating a select menu in the label.
 ///
 /// Refer to [`text_input`] for potential errors when validating a text input in the label.
 ///
-/// Refer to [`text_display`] for potential errors when validating a text display in the label.
-///
 /// [`InvalidChildComponent`]: ComponentValidationErrorType::InvalidChildComponent
-/// [`DisallowedChildren`]: ComponentValidationErrorType::DisallowedChildren
-/// [`ActionRow`]: twilight_model::channel::message::component::ActionRow
 pub fn label(label: &Label) -> Result<(), ComponentValidationError> {
     self::label_label(&label.label)?;
 
@@ -210,36 +205,17 @@ pub fn label(label: &Label) -> Result<(), ComponentValidationError> {
     }
 
     match &*label.component {
-        Component::ActionRow(_) | Component::Label(_) => Err(ComponentValidationError {
-            kind: ComponentValidationErrorType::InvalidChildComponent {
-                kind: label.component.kind(),
-            },
-        }),
-        Component::SelectMenu(select_menu) => self::select_menu(select_menu, false),
-        Component::TextInput(text_input) => self::text_input(text_input, false),
-        Component::FileUpload(file_upload) => self::file_upload(file_upload),
-        Component::CheckboxGroup(cg) => self::checkbox_group(cg),
-        Component::RadioGroup(rg) => self::radio_group(rg),
-        Component::Checkbox(c) => self::checkbox(c),
-        Component::ColorPicker(c) => self::color_picker(c),
-        Component::Unknown(unknown) => Err(ComponentValidationError {
+        LabelComponent::SelectMenu(select_menu) => self::select_menu(select_menu, false),
+        LabelComponent::TextInput(text_input) => self::text_input(text_input, false),
+        LabelComponent::FileUpload(file_upload) => self::file_upload(file_upload),
+        LabelComponent::CheckboxGroup(cg) => self::checkbox_group(cg),
+        LabelComponent::RadioGroup(rg) => self::radio_group(rg),
+        LabelComponent::Checkbox(c) => self::checkbox(c),
+        LabelComponent::ColorPicker(c) => self::color_picker(c),
+        LabelComponent::Unknown(unknown) => Err(ComponentValidationError {
             kind: ComponentValidationErrorType::InvalidChildComponent {
                 kind: ComponentType::Unknown(*unknown),
             },
-        }),
-
-        Component::Button(_)
-        | Component::TextDisplay(_)
-        | Component::MediaGallery(_)
-        | Component::Separator(_)
-        | Component::File(_)
-        | Component::Section(_)
-        | Component::Container(_)
-        | Component::Thumbnail(_)
-        | Component::OverflowMenu(_)
-        | Component::Collapsible(_)
-        | Component::MenuActionItem(_) => Err(ComponentValidationError {
-            kind: ComponentValidationErrorType::DisallowedChildren,
         }),
     }
 }
@@ -942,9 +918,9 @@ mod tests {
     use std::iter;
     use twilight_model::channel::message::Component;
     use twilight_model::channel::message::component::{
-        ActionRow, ActionRowComponent, Button, ButtonStyle, FileDisplay, Label, MenuActionItem,
-        MenuActionItemStyle, OverflowMenu, OverflowMenuGroup, RadioGroupOption, SelectMenu,
-        SelectMenuType, Separator, TextInput, TextInputStyle, UnfurledMediaItem,
+        ActionRow, ActionRowComponent, Button, ButtonStyle, FileDisplay, Label, LabelComponent,
+        MenuActionItem, MenuActionItemStyle, OverflowMenu, OverflowMenuGroup, RadioGroupOption,
+        SelectMenu, SelectMenuType, Separator, TextInput, TextInputStyle, UnfurledMediaItem,
     };
 
     fn wrap_in_label(component: Component) -> Component {
@@ -952,28 +928,12 @@ mod tests {
             id: None,
             label: "label".to_owned(),
             description: None,
-            component: Box::new(component),
+            component: Box::new(LabelComponent::try_from(component).unwrap()),
         })
     }
 
     #[test]
     fn component_label() {
-        let button = Component::Button(Button {
-            custom_id: None,
-            disabled: false,
-            emoji: None,
-            label: Some("Press me".to_owned()),
-            style: ButtonStyle::Danger,
-            url: None,
-            sku_id: None,
-            id: None,
-        });
-
-        let text_display = Component::TextDisplay(TextDisplay {
-            id: None,
-            content: "Text display".to_owned(),
-        });
-
         let valid_select_menu = SelectMenu {
             channel_types: None,
             custom_id: "my_select".to_owned(),
@@ -997,11 +957,14 @@ mod tests {
             id: None,
             label: "Label".to_owned(),
             description: Some("This is a description".to_owned()),
-            component: Box::new(Component::SelectMenu(valid_select_menu)),
+            component: Box::new(LabelComponent::SelectMenu(valid_select_menu)),
         };
 
+        // A button isn't a valid `LabelComponent` variant; this is what a
+        // deserialized label whose child is some other, disallowed kind
+        // looks like.
         let label_invalid_child_button = Label {
-            component: Box::new(button),
+            component: Box::new(LabelComponent::Unknown(ComponentType::Button.into())),
             ..valid_label.clone()
         };
 
@@ -1009,11 +972,11 @@ mod tests {
             id: None,
             label: "Another label".to_owned(),
             description: None,
-            component: Box::new(text_display),
+            component: Box::new(LabelComponent::Unknown(ComponentType::TextDisplay.into())),
         };
 
         let label_invalid_child_disabled_select = Label {
-            component: Box::new(Component::SelectMenu(disabled_select_menu)),
+            component: Box::new(LabelComponent::SelectMenu(disabled_select_menu)),
             ..valid_label.clone()
         };
 
@@ -1044,7 +1007,7 @@ mod tests {
     #[test]
     fn no_text_input_label_in_label_component() {
         #[allow(deprecated)]
-        let text_input_with_label = Component::TextInput(TextInput {
+        let text_input_with_label = TextInput {
             id: None,
             custom_id: "The custom id".to_owned(),
             label: Some("The text input label".to_owned()),
@@ -1054,13 +1017,13 @@ mod tests {
             required: None,
             style: TextInputStyle::Short,
             value: None,
-        });
+        };
 
         let invalid_label_component = Label {
             id: None,
             label: "Label".to_owned(),
             description: None,
-            component: Box::new(text_input_with_label),
+            component: Box::new(LabelComponent::TextInput(text_input_with_label)),
         };
 
         assert!(label(&invalid_label_component).is_err());
