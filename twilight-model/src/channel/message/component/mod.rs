@@ -1409,6 +1409,126 @@ impl ComponentRef<'_> {
     }
 }
 
+impl<'a> From<&'a ActionRow> for ComponentRef<'a> {
+    fn from(action_row: &'a ActionRow) -> Self {
+        Self::ActionRow(action_row)
+    }
+}
+
+impl<'a> From<&'a Button> for ComponentRef<'a> {
+    fn from(button: &'a Button) -> Self {
+        Self::Button(button)
+    }
+}
+
+impl<'a> From<&'a Checkbox> for ComponentRef<'a> {
+    fn from(checkbox: &'a Checkbox) -> Self {
+        Self::Checkbox(checkbox)
+    }
+}
+
+impl<'a> From<&'a CheckboxGroup> for ComponentRef<'a> {
+    fn from(checkbox_group: &'a CheckboxGroup) -> Self {
+        Self::CheckboxGroup(checkbox_group)
+    }
+}
+
+impl<'a> From<&'a ColorPicker> for ComponentRef<'a> {
+    fn from(color_picker: &'a ColorPicker) -> Self {
+        Self::ColorPicker(color_picker)
+    }
+}
+
+impl<'a> From<&'a RadioGroup> for ComponentRef<'a> {
+    fn from(radio_group: &'a RadioGroup) -> Self {
+        Self::RadioGroup(radio_group)
+    }
+}
+
+impl<'a> From<&'a Container> for ComponentRef<'a> {
+    fn from(container: &'a Container) -> Self {
+        Self::Container(container)
+    }
+}
+
+impl<'a> From<&'a FileDisplay> for ComponentRef<'a> {
+    fn from(file: &'a FileDisplay) -> Self {
+        Self::File(file)
+    }
+}
+
+impl<'a> From<&'a FileUpload> for ComponentRef<'a> {
+    fn from(file_upload: &'a FileUpload) -> Self {
+        Self::FileUpload(file_upload)
+    }
+}
+
+impl<'a> From<&'a Label> for ComponentRef<'a> {
+    fn from(label: &'a Label) -> Self {
+        Self::Label(label)
+    }
+}
+
+impl<'a> From<&'a MediaGallery> for ComponentRef<'a> {
+    fn from(media_gallery: &'a MediaGallery) -> Self {
+        Self::MediaGallery(media_gallery)
+    }
+}
+
+impl<'a> From<&'a Section> for ComponentRef<'a> {
+    fn from(section: &'a Section) -> Self {
+        Self::Section(section)
+    }
+}
+
+impl<'a> From<&'a SelectMenu> for ComponentRef<'a> {
+    fn from(select_menu: &'a SelectMenu) -> Self {
+        Self::SelectMenu(select_menu)
+    }
+}
+
+impl<'a> From<&'a Separator> for ComponentRef<'a> {
+    fn from(separator: &'a Separator) -> Self {
+        Self::Separator(separator)
+    }
+}
+
+impl<'a> From<&'a TextDisplay> for ComponentRef<'a> {
+    fn from(text_display: &'a TextDisplay) -> Self {
+        Self::TextDisplay(text_display)
+    }
+}
+
+impl<'a> From<&'a TextInput> for ComponentRef<'a> {
+    fn from(text_input: &'a TextInput) -> Self {
+        Self::TextInput(text_input)
+    }
+}
+
+impl<'a> From<&'a Thumbnail> for ComponentRef<'a> {
+    fn from(thumbnail: &'a Thumbnail) -> Self {
+        Self::Thumbnail(thumbnail)
+    }
+}
+
+impl<'a> From<&'a OverflowMenu> for ComponentRef<'a> {
+    fn from(overflow_menu: &'a OverflowMenu) -> Self {
+        Self::OverflowMenu(overflow_menu)
+    }
+}
+
+impl<'a> From<&'a MenuActionItem> for ComponentRef<'a> {
+    fn from(menu_action_item: &'a MenuActionItem) -> Self {
+        Self::MenuActionItem(menu_action_item)
+    }
+}
+
+impl<'a> From<&'a Collapsible> for ComponentRef<'a> {
+    fn from(collapsible: &'a Collapsible) -> Self {
+        Self::Collapsible(collapsible)
+    }
+}
+
 macro_rules! component_subset {
     (
         $(#[$meta:meta])*
