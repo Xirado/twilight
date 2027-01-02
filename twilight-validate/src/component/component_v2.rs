@@ -7,9 +7,7 @@ use super::{
 };
 use twilight_model::channel::message::Component;
 use twilight_model::channel::message::component::{
-    Checkbox, CheckboxGroup, Collapsible, CollapsibleItem, CollapsibleItemComponent, ColorPicker,
-    ComponentType, Container, FileUpload, Label, MediaGallery, MediaGalleryItem, MenuActionItem,
-    MenuActionItemStyle, OverflowMenu, RadioGroup, Section, TextDisplay, Thumbnail,
+    Checkbox, CheckboxGroup, Collapsible, CollapsibleItem, CollapsibleItemComponent, ColorPicker, ComponentType, Container, ContainerComponent, FileUpload, Label, MediaGallery, MediaGalleryItem, MenuActionItem, MenuActionItemStyle, OverflowMenu, RadioGroup, Section, TextDisplay, Thumbnail,
 };
 
 /// Maximum number of [`CheckboxGroupOption`]s in a [`CheckboxGroup`].
@@ -341,10 +339,7 @@ pub fn section(section: &Section) -> Result<(), ComponentValidationError> {
 }
 
 /// Validates a container component.
-///
-/// The only allowed components that are allowed are: `action_row`, `file`,
-/// `media_gallery`, `section`, `separator` and `text_display`.
-///
+/// 
 /// # Errors
 ///
 /// For errors for specific components refer to the errors of the following functions:
@@ -359,13 +354,13 @@ pub fn section(section: &Section) -> Result<(), ComponentValidationError> {
 pub fn container(container: &Container) -> Result<(), ComponentValidationError> {
     for component in &container.components {
         match component {
-            Component::ActionRow(ar) => action_row(ar, true)?,
-            Component::TextDisplay(td) => text_display(td)?,
-            Component::Section(s) => section(s)?,
-            Component::MediaGallery(mg) => media_gallery(mg)?,
-            Component::Collapsible(c) => collapsible(c)?,
-            Component::Separator(_) | Component::File(_) => (),
-            _ => {
+            ContainerComponent::ActionRow(ar) => action_row(ar, true)?,
+            ContainerComponent::TextDisplay(td) => text_display(td)?,
+            ContainerComponent::Section(s) => section(s)?,
+            ContainerComponent::MediaGallery(mg) => media_gallery(mg)?,
+            ContainerComponent::Collapsible(c) => collapsible(c)?,
+            ContainerComponent::Separator(_) | ContainerComponent::File(_) => (),
+            ContainerComponent::Unknown(_) => {
                 return Err(ComponentValidationError {
                     kind: ComponentValidationErrorType::DisallowedChildren,
                 });

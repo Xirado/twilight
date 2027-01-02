@@ -35,7 +35,7 @@ pub use self::{
     checkbox_group::{CheckboxGroup, CheckboxGroupOption},
     collapsible::{Collapsible, CollapsibleItem, CollapsibleItemComponent},
     color_picker::ColorPicker,
-    container::Container,
+    container::{Container, ContainerComponent},
     file_display::FileDisplay,
     file_upload::FileUpload,
     kind::ComponentType,
@@ -1315,7 +1315,7 @@ pub enum ComponentRef<'a> {
 }
 
 impl ComponentRef<'_> {
-    /// Creates a ComponentRef from a shared Component reference.
+    /// Creates a [`ComponentRef`] from a shared [`Component`] reference.
     pub const fn from_component(component: &Component) -> ComponentRef<'_> {
         match component {
             Component::ActionRow(c) => ComponentRef::ActionRow(c),

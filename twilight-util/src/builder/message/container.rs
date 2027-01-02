@@ -1,4 +1,4 @@
-use twilight_model::channel::message::{Component, component::Container};
+use twilight_model::channel::message::{Component, component::{Container, ContainerComponent}};
 
 /// Create a container with a builder.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -24,7 +24,7 @@ impl ContainerBuilder {
     }
 
     /// Add a component to this container.
-    pub fn component(mut self, component: impl Into<Component>) -> Self {
+    pub fn component(mut self, component: impl Into<ContainerComponent>) -> Self {
         self.0.components.push(component.into());
 
         self
