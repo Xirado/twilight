@@ -44,7 +44,7 @@ pub use self::{
     menu_action_item::{MenuActionItem, MenuActionItemStyle},
     overflow_menu::{OverflowMenu, OverflowMenuGroup},
     radio_group::{RadioGroup, RadioGroupOption},
-    section::Section,
+    section::{Section, SectionAccessoryComponent, SectionComponent},
     select_menu::{SelectDefaultValue, SelectMenu, SelectMenuOption, SelectMenuType},
     separator::{Separator, SeparatorSpacingSize},
     text_display::TextDisplay,
@@ -657,7 +657,7 @@ impl<'de> Visitor<'de> for ComponentVisitor {
         let mut spacing: Option<SeparatorSpacingSize> = None;
         let mut file: Option<UnfurledMediaItem> = None;
         let mut spoiler: Option<bool> = None;
-        let mut accessory: Option<Component> = None;
+        let mut accessory: Option<Value> = None;
         let mut media: Option<UnfurledMediaItem> = None;
         let mut description: Option<Option<String>> = None;
         let mut accent_color: Option<Option<u32>> = None;
@@ -1095,7 +1095,10 @@ impl<'de> Visitor<'de> for ComponentVisitor {
                     .ok_or_else(|| DeError::missing_field("components"))?
                     .deserialize_into()
                     .map_err(DeserializerError::into_error)?;
-                let accessory = accessory.ok_or_else(|| DeError::missing_field("accessory"))?;
+                let accessory = accessory
+                    .ok_or_else(|| DeError::missing_field("accessory"))?
+                    .deserialize_into()
+                    .map_err(DeserializerError::into_error)?;
                 Self::Value::Section(Section {
                     id,
                     components,

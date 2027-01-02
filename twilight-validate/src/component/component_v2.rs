@@ -7,10 +7,7 @@ use super::{
 };
 use twilight_model::channel::message::Component;
 use twilight_model::channel::message::component::{
-    Checkbox, CheckboxGroup, Collapsible, CollapsibleItem, CollapsibleItemComponent, ColorPicker,
-    ComponentType, Container, ContainerComponent, FileUpload, Label, LabelComponent,
-    MediaGallery, MediaGalleryItem, MenuActionItem, MenuActionItemStyle, OverflowMenu,
-    RadioGroup, Section, TextDisplay, Thumbnail,
+    Checkbox, CheckboxGroup, Collapsible, CollapsibleItem, CollapsibleItemComponent, ColorPicker, ComponentType, Container, ContainerComponent, FileUpload, Label, LabelComponent, MediaGallery, MediaGalleryItem, MenuActionItem, MenuActionItemStyle, OverflowMenu, RadioGroup, Section, SectionAccessoryComponent, SectionComponent, TextDisplay, Thumbnail,
 };
 
 /// Maximum number of [`CheckboxGroupOption`]s in a [`CheckboxGroup`].
@@ -291,8 +288,8 @@ pub fn section(section: &Section) -> Result<(), ComponentValidationError> {
 
     for component in &section.components {
         match component {
-            Component::TextDisplay(td) => text_display(td)?,
-            _ => {
+            SectionComponent::TextDisplay(td) => text_display(td)?,
+            SectionComponent::Unknown(_) => {
                 return Err(ComponentValidationError {
                     kind: ComponentValidationErrorType::DisallowedChildren,
                 });
@@ -301,10 +298,10 @@ pub fn section(section: &Section) -> Result<(), ComponentValidationError> {
     }
 
     match section.accessory.as_ref() {
-        Component::Button(b) => button(b)?,
-        Component::Thumbnail(t) => thumbnail(t)?,
-        Component::OverflowMenu(om) => overflow_menu(om)?,
-        _ => {
+        SectionAccessoryComponent::Button(b) => button(b)?,
+        SectionAccessoryComponent::Thumbnail(t) => thumbnail(t)?,
+        SectionAccessoryComponent::OverflowMenu(om) => overflow_menu(om)?,
+        SectionAccessoryComponent::Unknown(_) => {
             return Err(ComponentValidationError {
                 kind: ComponentValidationErrorType::DisallowedChildren,
             });

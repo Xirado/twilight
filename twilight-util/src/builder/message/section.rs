@@ -1,4 +1,6 @@
-use twilight_model::channel::message::{Component, component::Section};
+use twilight_model::channel::message::component::{
+    Section, SectionAccessoryComponent, SectionComponent,
+};
 
 /// Create a section with a builder.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -7,7 +9,7 @@ pub struct SectionBuilder(Section);
 
 impl SectionBuilder {
     /// Create a new section builder.
-    pub fn new(accessory: impl Into<Component>) -> Self {
+    pub fn new(accessory: impl Into<SectionAccessoryComponent>) -> Self {
         Self(Section {
             components: Vec::new(),
             id: None,
@@ -16,7 +18,7 @@ impl SectionBuilder {
     }
 
     /// Add a component to this section.
-    pub fn component(mut self, component: impl Into<Component>) -> Self {
+    pub fn component(mut self, component: impl Into<SectionComponent>) -> Self {
         self.0.components.push(component.into());
 
         self
@@ -30,7 +32,7 @@ impl SectionBuilder {
     }
 
     /// Set the accessory of this section.
-    pub fn accessory(mut self, accessory: impl Into<Component>) -> Self {
+    pub fn accessory(mut self, accessory: impl Into<SectionAccessoryComponent>) -> Self {
         self.0.accessory = Box::new(accessory.into());
 
         self
@@ -50,26 +52,38 @@ impl From<SectionBuilder> for Section {
 
 #[cfg(test)]
 mod tests {
-    use crate::builder::message::ActionRowBuilder;
-
     use super::*;
     use static_assertions::assert_impl_all;
     use std::fmt::Debug;
+    use twilight_model::channel::message::component::{Thumbnail, UnfurledMediaItem};
 
     assert_impl_all!(SectionBuilder: Clone, Debug, Eq, PartialEq, Send, Sync);
     assert_impl_all!(Section: From<SectionBuilder>);
 
     #[test]
     fn builder() {
-        let action_row = ActionRowBuilder::new().build();
+        let thumbnail = Thumbnail {
+            id: None,
+            media: UnfurledMediaItem {
+                content_scan_metadata: None,
+                content_type: None,
+                height: None,
+                proxy_url: None,
+                url: "attachment://image.png".to_owned(),
+                width: None,
+            },
+            description: None,
+            spoiler: None,
+            size: None,
+        };
 
         let expected = Section {
             components: Vec::new(),
             id: None,
-            accessory: Box::new(action_row.clone().into()),
+            accessory: Box::new(thumbnail.clone().into()),
         };
 
-        let actual = SectionBuilder::new(action_row).build();
+        let actual = SectionBuilder::new(thumbnail).build();
 
         assert_eq!(actual, expected);
     }
