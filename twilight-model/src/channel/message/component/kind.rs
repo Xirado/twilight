@@ -40,9 +40,9 @@ pub enum ComponentType {
     ///
     /// [`SelectMenu`]: super::SelectMenu
     ChannelSelectMenu,
-    /// Component is a [`Container`] to display text alongside an accessory component.
+    /// Component is a [`Section`] to display text alongside an accessory component.
     ///
-    /// [`Container`]: super::Container
+    /// [`Section`]: super::Section
     Section,
     /// Component is a [`TextDisplay`] containing markdown text.
     ///

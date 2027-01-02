@@ -315,7 +315,7 @@ pub fn section(section: &Section) -> Result<(), ComponentValidationError> {
 }
 
 /// Validates a container component.
-/// 
+///
 /// # Errors
 ///
 /// For errors for specific components refer to the errors of the following functions:
@@ -323,6 +323,7 @@ pub fn section(section: &Section) -> Result<(), ComponentValidationError> {
 /// - [`media_gallery`]
 /// - [`text_display`]
 /// - [`section`]
+/// - [`collapsible`]
 ///
 /// If any except the allowed components are used if will fail with [`DisallowedChildren`].
 ///
