@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use crate::channel::message::component::{Button, OverflowMenu, SelectMenu, TextInput, component_subset};
+use crate::channel::message::component::{
+    Button, OverflowMenu, SelectMenu, TextInput, component_subset,
+};
 
 /// Non-interactive [`Component`] container of other (non action row) components.
 #[derive(Clone, Debug, Eq, Hash, PartialEq, Deserialize, Serialize)]

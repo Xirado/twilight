@@ -7,7 +7,10 @@ use super::{
 };
 use twilight_model::channel::message::Component;
 use twilight_model::channel::message::component::{
-    Checkbox, CheckboxGroup, Collapsible, CollapsibleItem, CollapsibleItemComponent, ColorPicker, ComponentType, Container, ContainerComponent, FileUpload, Label, LabelComponent, MediaGallery, MediaGalleryItem, MenuActionItem, MenuActionItemStyle, OverflowMenu, RadioGroup, Section, SectionAccessoryComponent, SectionComponent, TextDisplay, Thumbnail,
+    Checkbox, CheckboxGroup, Collapsible, CollapsibleItem, CollapsibleItemComponent, ColorPicker,
+    ComponentType, Container, ContainerComponent, FileUpload, Label, LabelComponent, MediaGallery,
+    MediaGalleryItem, MenuActionItem, MenuActionItemStyle, OverflowMenu, RadioGroup, Section,
+    SectionAccessoryComponent, SectionComponent, TextDisplay, Thumbnail,
 };
 
 /// Maximum number of [`CheckboxGroupOption`]s in a [`CheckboxGroup`].
