@@ -29,7 +29,7 @@ mod thumbnail;
 mod unfurled_media;
 
 pub use self::{
-    action_row::ActionRow,
+    action_row::{ActionRow, ActionRowComponent},
     button::{Button, ButtonStyle},
     checkbox::Checkbox,
     checkbox_group::{CheckboxGroup, CheckboxGroupOption},
@@ -64,10 +64,7 @@ use serde::{
     ser::{Error as SerError, SerializeStruct},
 };
 use serde_value::{DeserializerError, Value};
-use std::{
-    error::Error,
-    fmt::{Display, Formatter, Result as FmtResult},
-};
+use std::fmt::{Formatter, Result as FmtResult};
 
 /// Interactive message element.
 ///
@@ -78,11 +75,13 @@ use std::{
 /// ## Button
 ///
 /// ```
-/// use twilight_model::channel::message::component::{ActionRow, Button, ButtonStyle, Component};
+/// use twilight_model::channel::message::component::{
+///     ActionRow, ActionRowComponent, Button, ButtonStyle, Component,
+/// };
 ///
 /// Component::ActionRow(ActionRow {
 ///     id: None,
-///     components: Vec::from([Component::Button(Button {
+///     components: Vec::from([ActionRowComponent::Button(Button {
 ///         id: None,
 ///         custom_id: Some("click_one".to_owned()),
 ///         disabled: false,
@@ -101,14 +100,17 @@ use std::{
 /// use twilight_model::{
 ///     channel::message::{
 ///         EmojiReactionType,
-///         component::{ActionRow, Component, SelectMenu, SelectMenuOption, SelectMenuType},
+///         component::{
+///             ActionRow, ActionRowComponent, Component, SelectMenu, SelectMenuOption,
+///             SelectMenuType,
+///         },
 ///     },
 ///     id::Id,
 /// };
 ///
 /// Component::ActionRow(ActionRow {
 ///     id: None,
-///     components: vec![Component::SelectMenu(SelectMenu {
+///     components: vec![ActionRowComponent::SelectMenu(SelectMenu {
 ///         id: None,
 ///         channel_types: None,
 ///         custom_id: "class_select_1".to_owned(),
@@ -225,62 +227,12 @@ impl Component {
     /// assert_eq!(ComponentType::Button, component.kind());
     /// ```
     pub const fn kind(&self) -> ComponentType {
-        match self {
-            Component::ActionRow(_) => ComponentType::ActionRow,
-            Component::Button(_) => ComponentType::Button,
-            Component::Checkbox(_) => ComponentType::Checkbox,
-            Component::CheckboxGroup(_) => ComponentType::CheckboxGroup,
-            Component::ColorPicker(_) => ComponentType::ColorPicker,
-            Component::Container(_) => ComponentType::Container,
-            Component::RadioGroup(_) => ComponentType::RadioGroup,
-            Component::File(_) => ComponentType::File,
-            Component::FileUpload(_) => ComponentType::FileUpload,
-            Component::Label(_) => ComponentType::Label,
-            Component::MediaGallery(_) => ComponentType::MediaGallery,
-            Component::Section(_) => ComponentType::Section,
-            Component::SelectMenu(SelectMenu { kind, .. }) => match kind {
-                SelectMenuType::Channel => ComponentType::ChannelSelectMenu,
-                SelectMenuType::Mentionable => ComponentType::MentionableSelectMenu,
-                SelectMenuType::Role => ComponentType::RoleSelectMenu,
-                SelectMenuType::Text => ComponentType::TextSelectMenu,
-                SelectMenuType::User => ComponentType::UserSelectMenu,
-            },
-            Component::Separator(_) => ComponentType::Separator,
-            Component::TextDisplay(_) => ComponentType::TextDisplay,
-            Component::TextInput(_) => ComponentType::TextInput,
-            Component::Thumbnail(_) => ComponentType::Thumbnail,
-            Component::OverflowMenu(_) => ComponentType::OverflowMenu,
-            Component::MenuActionItem(_) => ComponentType::MenuActionItem,
-            Component::Collapsible(_) => ComponentType::Collapsible,
-            Component::Unknown(unknown) => ComponentType::Unknown(*unknown),
-        }
+        ComponentRef::from_component(self).kind()
     }
 
     /// Get the amount of components a component should count as.
     pub const fn component_count(&self) -> usize {
-        match self {
-            Component::ActionRow(action_row) => 1 + action_row.components.len(),
-            Component::Button(_)
-            | Component::Checkbox(_)
-            | Component::CheckboxGroup(_)
-            | Component::ColorPicker(_)
-            | Component::RadioGroup(_)
-            | Component::File(_)
-            | Component::FileUpload(_)
-            | Component::MediaGallery(_)
-            | Component::MenuActionItem(_)
-            | Component::SelectMenu(_)
-            | Component::Separator(_)
-            | Component::TextDisplay(_)
-            | Component::TextInput(_)
-            | Component::Thumbnail(_)
-            | Component::OverflowMenu(_)
-            | Component::Collapsible(_)
-            | Component::Unknown(_) => 1,
-            Component::Container(container) => 1 + container.components.len(),
-            Component::Label(_) => 2,
-            Component::Section(section) => 1 + section.components.len(),
-        }
+        ComponentRef::from_component(self).component_count()
     }
 }
 
@@ -671,7 +623,7 @@ impl<'de> Visitor<'de> for ComponentVisitor {
     #[allow(clippy::too_many_lines)]
     fn visit_map<V: MapAccess<'de>>(self, mut map: V) -> Result<Self::Value, V::Error> {
         // Required fields.
-        let mut components: Option<Vec<Component>> = None;
+        let mut components: Option<Value> = None;
         let mut kind: Option<ComponentType> = None;
         let mut options: Option<Value> = None;
         let mut style: Option<Value> = None;
@@ -985,7 +937,10 @@ impl<'de> Visitor<'de> for ComponentVisitor {
             // Required fields:
             // - components
             ComponentType::ActionRow => {
-                let components = components.ok_or_else(|| DeError::missing_field("components"))?;
+                let components = components
+                    .ok_or_else(|| DeError::missing_field("components"))?
+                    .deserialize_into()
+                    .map_err(DeserializerError::into_error)?;
 
                 Self::Value::ActionRow(ActionRow { components, id })
             }
@@ -1136,7 +1091,10 @@ impl<'de> Visitor<'de> for ComponentVisitor {
             }
             ComponentType::Unknown(unknown) => Self::Value::Unknown(unknown),
             ComponentType::Section => {
-                let components = components.ok_or_else(|| DeError::missing_field("components"))?;
+                let components = components
+                    .ok_or_else(|| DeError::missing_field("components"))?
+                    .deserialize_into()
+                    .map_err(DeserializerError::into_error)?;
                 let accessory = accessory.ok_or_else(|| DeError::missing_field("accessory"))?;
                 Self::Value::Section(Section {
                     id,
@@ -1155,7 +1113,10 @@ impl<'de> Visitor<'de> for ComponentVisitor {
                 })
             }
             ComponentType::Container => {
-                let components = components.ok_or_else(|| DeError::missing_field("components"))?;
+                let components = components
+                    .ok_or_else(|| DeError::missing_field("components"))?
+                    .deserialize_into()
+                    .map_err(DeserializerError::into_error)?;
                 Self::Value::Container(Container {
                     accent_color,
                     components,
@@ -1353,6 +1314,95 @@ pub enum ComponentRef<'a> {
     Unknown(u8),
 }
 
+impl ComponentRef<'_> {
+    /// Creates a ComponentRef from a shared Component reference.
+    pub const fn from_component(component: &Component) -> ComponentRef<'_> {
+        match component {
+            Component::ActionRow(c) => ComponentRef::ActionRow(c),
+            Component::Button(c) => ComponentRef::Button(c),
+            Component::Checkbox(c) => ComponentRef::Checkbox(c),
+            Component::CheckboxGroup(c) => ComponentRef::CheckboxGroup(c),
+            Component::ColorPicker(c) => ComponentRef::ColorPicker(c),
+            Component::RadioGroup(c) => ComponentRef::RadioGroup(c),
+            Component::Container(c) => ComponentRef::Container(c),
+            Component::File(c) => ComponentRef::File(c),
+            Component::FileUpload(c) => ComponentRef::FileUpload(c),
+            Component::Label(c) => ComponentRef::Label(c),
+            Component::MediaGallery(c) => ComponentRef::MediaGallery(c),
+            Component::Section(c) => ComponentRef::Section(c),
+            Component::SelectMenu(c) => ComponentRef::SelectMenu(c),
+            Component::Separator(c) => ComponentRef::Separator(c),
+            Component::TextDisplay(c) => ComponentRef::TextDisplay(c),
+            Component::TextInput(c) => ComponentRef::TextInput(c),
+            Component::Thumbnail(c) => ComponentRef::Thumbnail(c),
+            Component::OverflowMenu(c) => ComponentRef::OverflowMenu(c),
+            Component::MenuActionItem(c) => ComponentRef::MenuActionItem(c),
+            Component::Collapsible(c) => ComponentRef::Collapsible(c),
+            Component::Unknown(k) => ComponentRef::Unknown(*k),
+        }
+    }
+
+    /// Type of component that this is.
+    pub const fn kind(&self) -> ComponentType {
+        match self {
+            ComponentRef::ActionRow(_) => ComponentType::ActionRow,
+            ComponentRef::Button(_) => ComponentType::Button,
+            ComponentRef::Checkbox(_) => ComponentType::Checkbox,
+            ComponentRef::CheckboxGroup(_) => ComponentType::CheckboxGroup,
+            ComponentRef::ColorPicker(_) => ComponentType::ColorPicker,
+            ComponentRef::RadioGroup(_) => ComponentType::RadioGroup,
+            ComponentRef::Container(_) => ComponentType::Container,
+            ComponentRef::File(_) => ComponentType::File,
+            ComponentRef::FileUpload(_) => ComponentType::FileUpload,
+            ComponentRef::Label(_) => ComponentType::Label,
+            ComponentRef::MediaGallery(_) => ComponentType::MediaGallery,
+            ComponentRef::Section(_) => ComponentType::Section,
+            ComponentRef::SelectMenu(select_menu) => match select_menu.kind {
+                SelectMenuType::Channel => ComponentType::ChannelSelectMenu,
+                SelectMenuType::Mentionable => ComponentType::MentionableSelectMenu,
+                SelectMenuType::Role => ComponentType::RoleSelectMenu,
+                SelectMenuType::Text => ComponentType::TextSelectMenu,
+                SelectMenuType::User => ComponentType::UserSelectMenu,
+            },
+            ComponentRef::Separator(_) => ComponentType::Separator,
+            ComponentRef::TextDisplay(_) => ComponentType::TextDisplay,
+            ComponentRef::TextInput(_) => ComponentType::TextInput,
+            ComponentRef::Thumbnail(_) => ComponentType::Thumbnail,
+            ComponentRef::OverflowMenu(_) => ComponentType::OverflowMenu,
+            ComponentRef::MenuActionItem(_) => ComponentType::MenuActionItem,
+            ComponentRef::Collapsible(_) => ComponentType::Collapsible,
+            ComponentRef::Unknown(k) => ComponentType::Unknown(*k),
+        }
+    }
+
+    /// Get the amount of components a component should count as.
+    pub const fn component_count(&self) -> usize {
+        match self {
+            ComponentRef::ActionRow(action_row) => 1 + action_row.components.len(),
+            ComponentRef::Button(_)
+            | ComponentRef::Checkbox(_)
+            | ComponentRef::CheckboxGroup(_)
+            | ComponentRef::ColorPicker(_)
+            | ComponentRef::RadioGroup(_)
+            | ComponentRef::File(_)
+            | ComponentRef::FileUpload(_)
+            | ComponentRef::MediaGallery(_)
+            | ComponentRef::MenuActionItem(_)
+            | ComponentRef::SelectMenu(_)
+            | ComponentRef::Separator(_)
+            | ComponentRef::TextDisplay(_)
+            | ComponentRef::TextInput(_)
+            | ComponentRef::Thumbnail(_)
+            | ComponentRef::OverflowMenu(_)
+            | ComponentRef::Collapsible(_)
+            | ComponentRef::Unknown(_) => 1,
+            ComponentRef::Container(container) => 1 + container.components.len(),
+            ComponentRef::Label(_) => 2,
+            ComponentRef::Section(section) => 1 + section.components.len(),
+        }
+    }
+}
+
 macro_rules! component_subset {
     (
         $(#[$meta:meta])*
@@ -1376,16 +1426,16 @@ macro_rules! component_subset {
 
         impl $Name {
             /// Type of component that this is.
-            pub const fn kind(&self) -> ComponentType {
+            pub const fn kind(&self) -> $crate::channel::message::component::ComponentType {
                 match self {
-                    $(Self::$V(_) => ComponentType::$V,)*
-                    Self::Unknown(k) => ComponentType::Unknown(*k),
+                    $($Name::$V(x) => $crate::channel::message::component::ComponentRef::$V(x).kind(),)*
+                    $Name::Unknown(k) => $crate::channel::message::component::ComponentType::Unknown(*k),
                 }
             }
 
             fn from_component_lossy(component: $crate::channel::message::component::Component) -> Self {
                 Self::try_from(component)
-                    .unwrap_or_else(|e| Self::Unknown(e.component().kind().into()))
+                    .unwrap_or_else(|e| Self::Unknown(e.kind().into()))
             }
         }
 
@@ -1412,17 +1462,11 @@ macro_rules! component_subset {
         }
 
         impl TryFrom<$crate::channel::message::component::Component> for $Name {
-            type Error = $crate::channel::message::component::ComponentConversionError;
+            type Error = $crate::channel::message::component::Component;
             fn try_from(c: $crate::channel::message::component::Component) -> Result<$Name, Self::Error> {
                 match c {
                     $($crate::channel::message::component::Component::$V(x) => Ok(Self::$V(x)),)*
-                    other => Err($crate::channel::message::component::ComponentConversionError {
-                        component: Box::new(other),
-                        kind: $crate::channel::message::component::ComponentConversionErrorType::NotASubset {
-                            target: stringify!($Name),
-                        },
-                        source: None,
-                    })
+                    other => Err(other),
                 }
             }
         }
@@ -1445,29 +1489,7 @@ pub(super) use component_subset;
 
 impl<'a> From<&'a Component> for ComponentRef<'a> {
     fn from(value: &'a Component) -> Self {
-        match value {
-            Component::ActionRow(c) => ComponentRef::ActionRow(c),
-            Component::Button(c) => ComponentRef::Button(c),
-            Component::Checkbox(c) => ComponentRef::Checkbox(c),
-            Component::CheckboxGroup(c) => ComponentRef::CheckboxGroup(c),
-            Component::ColorPicker(c) => ComponentRef::ColorPicker(c),
-            Component::RadioGroup(c) => ComponentRef::RadioGroup(c),
-            Component::Container(c) => ComponentRef::Container(c),
-            Component::File(c) => ComponentRef::File(c),
-            Component::FileUpload(c) => ComponentRef::FileUpload(c),
-            Component::Label(c) => ComponentRef::Label(c),
-            Component::MediaGallery(c) => ComponentRef::MediaGallery(c),
-            Component::Section(c) => ComponentRef::Section(c),
-            Component::SelectMenu(c) => ComponentRef::SelectMenu(c),
-            Component::Separator(c) => ComponentRef::Separator(c),
-            Component::TextDisplay(c) => ComponentRef::TextDisplay(c),
-            Component::TextInput(c) => ComponentRef::TextInput(c),
-            Component::Thumbnail(c) => ComponentRef::Thumbnail(c),
-            Component::OverflowMenu(c) => ComponentRef::OverflowMenu(c),
-            Component::MenuActionItem(c) => ComponentRef::MenuActionItem(c),
-            Component::Collapsible(c) => ComponentRef::Collapsible(c),
-            Component::Unknown(k) => ComponentRef::Unknown(*k),
-        }
+        ComponentRef::from_component(value)
     }
 }
 
@@ -1720,7 +1742,7 @@ impl Serialize for ComponentRef<'_> {
             ComponentRef::Unknown(_) => 1,
         };
 
-        let mut state = serializer.serialize_struct("ComponentRef", len)?;
+        let mut state = serializer.serialize_struct("Component", len)?;
 
         match self {
             ComponentRef::ActionRow(action_row) => {
@@ -2086,83 +2108,6 @@ impl Serialize for ComponentRef<'_> {
     }
 }
 
-/// Conversion between component-types failed
-#[derive(Debug)]
-pub struct ComponentConversionError {
-    component: Box<Component>,
-    kind: ComponentConversionErrorType,
-    source: Option<Box<dyn Error + Send + Sync>>,
-}
-
-impl ComponentConversionError {
-    /// Immutable reference to the type of error that occurred.
-    #[must_use = "retrieving the type has no effect if left unused"]
-    pub const fn kind(&self) -> &ComponentConversionErrorType {
-        &self.kind
-    }
-
-    /// Immutable reference to the component.
-    #[must_use = "retrieving the component has no effect if left unused"]
-    pub const fn component(&self) -> &Component {
-        &self.component
-    }
-
-    /// Consume the error, returning the component.
-    #[must_use = "consuming the error and retrieving the component has no effect if left unused"]
-    pub fn into_component(self) -> Box<Component> {
-        self.component
-    }
-
-    /// Consume the error, returning the source error if there is any.
-    #[must_use = "consuming the error and retrieving the source has no effect if left unused"]
-    pub fn into_source(self) -> Option<Box<dyn Error + Send + Sync>> {
-        self.source
-    }
-
-    /// Consume the error, returning the owned error type and the source error.
-    #[must_use = "consuming the error into its parts has no effect if left unused"]
-    pub fn into_parts(
-        self,
-    ) -> (
-        Box<Component>,
-        ComponentConversionErrorType,
-        Option<Box<dyn Error + Send + Sync>>,
-    ) {
-        (self.component, self.kind, self.source)
-    }
-}
-
-impl Display for ComponentConversionError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
-        match self.kind {
-            ComponentConversionErrorType::NotASubset { target, .. } => {
-                Display::fmt(&self.component.kind(), f)?;
-                f.write_str(" is not a valid ")?;
-                f.write_str(target)
-            }
-        }
-    }
-}
-
-impl Error for ComponentConversionError {
-    fn source(&self) -> Option<&(dyn Error + 'static)> {
-        self.source
-            .as_ref()
-            .map(|source| &**source as &(dyn Error + 'static))
-    }
-}
-
-/// Type of [`ComponentConversionError`] that occurred.
-#[derive(Debug)]
-#[non_exhaustive]
-pub enum ComponentConversionErrorType {
-    /// Component is not a subset of the target type
-    NotASubset {
-        /// The target type
-        target: &'static str,
-    },
-}
-
 #[cfg(test)]
 mod tests {
     // Required due to the use of a unicode emoji in a constant.
@@ -2188,7 +2133,7 @@ mod tests {
     fn component_full() {
         let component = Component::ActionRow(ActionRow {
             components: Vec::from([
-                Component::Button(Button {
+                ActionRowComponent::Button(Button {
                     custom_id: Some("test custom id".into()),
                     disabled: true,
                     emoji: None,
@@ -2198,7 +2143,7 @@ mod tests {
                     sku_id: None,
                     id: None,
                 }),
-                Component::SelectMenu(SelectMenu {
+                ActionRowComponent::SelectMenu(SelectMenu {
                     channel_types: None,
                     custom_id: "test custom id 2".into(),
                     default_values: None,
@@ -2299,7 +2244,7 @@ mod tests {
     #[test]
     fn action_row() {
         let value = Component::ActionRow(ActionRow {
-            components: Vec::from([Component::Button(Button {
+            components: Vec::from([ActionRowComponent::Button(Button {
                 custom_id: Some("button-1".to_owned()),
                 disabled: false,
                 emoji: None,

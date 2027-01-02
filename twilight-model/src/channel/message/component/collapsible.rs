@@ -1,5 +1,5 @@
 use super::{ActionRow, FileDisplay, MediaGallery, Section, Separator, TextDisplay};
-use crate::channel::message::component::{ComponentType, component_subset};
+use crate::channel::message::component::component_subset;
 use serde::{Deserialize, Serialize};
 
 /// A component representing a collapsible section that users can toggle to show/hide

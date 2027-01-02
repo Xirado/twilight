@@ -7,8 +7,8 @@ use std::{
     fmt::{Debug, Display, Formatter, Result as FmtResult},
 };
 use twilight_model::channel::message::component::{
-    ActionRow, Button, ButtonStyle, Component, ComponentType, MenuActionItemStyle, SelectMenu,
-    SelectMenuOption, SelectMenuType, TextInput,
+    ActionRow, ActionRowComponent, Button, ButtonStyle, Component, ComponentType,
+    MenuActionItemStyle, SelectMenu, SelectMenuOption, SelectMenuType, TextInput,
 };
 
 pub use component_v2::{
@@ -963,15 +963,8 @@ pub fn component(component: &Component) -> Result<(), ComponentValidationError> 
 /// Returns an error of type [`ActionRowComponentCount`] if the action row has
 /// too many components in it.
 ///
-/// Returns an error of type [`DisallowedChildren`] if the action row contains V2 components
-/// that are disallowed in action rows and `is_v2` is `true`.
-///
-/// Returns an error of type [`DisallowedV2Components`] if the action row contains V2 components
-/// and `is_v2` is `false`.
-///
-/// Returns an error of type [`InvalidChildComponent`] if the provided nested
-/// component is an [`ActionRow`] or a [`Label`]. Action rows cannot contain other top-level
-/// components.
+/// Returns an error of type [`InvalidChildComponent`] if a child component's
+/// kind is unknown to the library.
 ///
 /// Refer to [`button`] for potential errors when validating a button in the
 /// action row.
@@ -983,53 +976,22 @@ pub fn component(component: &Component) -> Result<(), ComponentValidationError> 
 /// the action row.
 ///
 /// [`ActionRowComponentCount`]: ComponentValidationErrorType::ActionRowComponentCount
-/// [`DisallowedChildren`]: ComponentValidationErrorType::DisallowedChildren
-/// [`DisallowedV2Components`]: ComponentValidationErrorType::DisallowedV2Components
 /// [`InvalidChildComponent`]: ComponentValidationErrorType::InvalidChildComponent
-/// [`Label`]: twilight_model::channel::message::component::Label
-pub fn action_row(action_row: &ActionRow, is_v2: bool) -> Result<(), ComponentValidationError> {
+pub fn action_row(action_row: &ActionRow, _is_v2: bool) -> Result<(), ComponentValidationError> {
     self::component_action_row_components(&action_row.components)?;
 
     for component in &action_row.components {
         match component {
-            Component::ActionRow(_) | Component::Label(_) => {
-                return Err(ComponentValidationError {
-                    kind: ComponentValidationErrorType::InvalidChildComponent {
-                        kind: component.kind(),
-                    },
-                });
+            ActionRowComponent::Button(button) => self::button(button)?,
+            ActionRowComponent::SelectMenu(select_menu) => self::select_menu(select_menu, true)?,
+            ActionRowComponent::TextInput(text_input) => self::text_input(text_input, true)?,
+            ActionRowComponent::OverflowMenu(overflow_menu) => {
+                component_v2::overflow_menu(overflow_menu)?;
             }
-            Component::Button(button) => self::button(button)?,
-            Component::SelectMenu(select_menu) => self::select_menu(select_menu, true)?,
-            Component::TextInput(text_input) => self::text_input(text_input, true)?,
-            Component::OverflowMenu(overflow_menu) => component_v2::overflow_menu(overflow_menu)?,
-            Component::Unknown(unknown) => {
+            ActionRowComponent::Unknown(unknown) => {
                 return Err(ComponentValidationError {
                     kind: ComponentValidationErrorType::InvalidChildComponent {
                         kind: ComponentType::Unknown(*unknown),
-                    },
-                });
-            }
-
-            Component::TextDisplay(_)
-            | Component::MediaGallery(_)
-            | Component::Separator(_)
-            | Component::File(_)
-            | Component::Section(_)
-            | Component::Container(_)
-            | Component::Thumbnail(_)
-            | Component::Checkbox(_)
-            | Component::CheckboxGroup(_)
-            | Component::ColorPicker(_)
-            | Component::FileUpload(_)
-            | Component::RadioGroup(_)
-            | Component::Collapsible(_)
-            | Component::MenuActionItem(_) => {
-                return Err(ComponentValidationError {
-                    kind: if is_v2 {
-                        ComponentValidationErrorType::DisallowedChildren
-                    } else {
-                        ComponentValidationErrorType::DisallowedV2Components
                     },
                 });
             }
@@ -1306,8 +1268,8 @@ pub fn text_input(
 ///
 /// [`ActionRowComponentCount`]: ComponentValidationErrorType::ActionRowComponentCount
 /// [`ActionRow`]: twilight_model::application::component::ActionRow
-const fn component_action_row_components(
-    components: &[Component],
+const fn component_action_row_components<T>(
+    components: &[T],
 ) -> Result<(), ComponentValidationError> {
     let count = components.len();
 
@@ -1764,8 +1726,8 @@ mod tests {
 
         let action_row = ActionRow {
             components: Vec::from([
-                Component::SelectMenu(select_menu.clone()),
-                Component::Button(button),
+                ActionRowComponent::SelectMenu(select_menu.clone()),
+                ActionRowComponent::Button(button),
             ]),
             id: None,
         };
@@ -1778,12 +1740,12 @@ mod tests {
 
         let invalid_action_row = Component::ActionRow(ActionRow {
             components: Vec::from([
-                Component::SelectMenu(select_menu.clone()),
-                Component::SelectMenu(select_menu.clone()),
-                Component::SelectMenu(select_menu.clone()),
-                Component::SelectMenu(select_menu.clone()),
-                Component::SelectMenu(select_menu.clone()),
-                Component::SelectMenu(select_menu),
+                ActionRowComponent::SelectMenu(select_menu.clone()),
+                ActionRowComponent::SelectMenu(select_menu.clone()),
+                ActionRowComponent::SelectMenu(select_menu.clone()),
+                ActionRowComponent::SelectMenu(select_menu.clone()),
+                ActionRowComponent::SelectMenu(select_menu.clone()),
+                ActionRowComponent::SelectMenu(select_menu),
             ]),
             id: None,
         });

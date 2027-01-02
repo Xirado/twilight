@@ -947,9 +947,9 @@ mod tests {
     use std::iter;
     use twilight_model::channel::message::Component;
     use twilight_model::channel::message::component::{
-        ActionRow, Button, ButtonStyle, FileDisplay, Label, MenuActionItem, MenuActionItemStyle,
-        OverflowMenu, OverflowMenuGroup, RadioGroupOption, SelectMenu, SelectMenuType, Separator,
-        TextInput, TextInputStyle, UnfurledMediaItem,
+        ActionRow, ActionRowComponent, Button, ButtonStyle, FileDisplay, Label, MenuActionItem,
+        MenuActionItemStyle, OverflowMenu, OverflowMenuGroup, RadioGroupOption, SelectMenu,
+        SelectMenuType, Separator, TextInput, TextInputStyle, UnfurledMediaItem,
     };
 
     fn wrap_in_label(component: Component) -> Component {
@@ -1539,7 +1539,7 @@ mod tests {
 
         let action_row = ActionRow {
             id: None,
-            components: vec![Component::Button(button)],
+            components: vec![ActionRowComponent::Button(button)],
         };
 
         let item = CollapsibleItem {
@@ -1602,7 +1602,7 @@ mod tests {
 
         let action_row = ActionRow {
             id: None,
-            components: vec![Component::Button(button); 6],
+            components: vec![ActionRowComponent::Button(button); 6],
         };
 
         let item = CollapsibleItem {

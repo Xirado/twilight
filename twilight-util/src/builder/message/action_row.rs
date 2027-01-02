@@ -1,4 +1,4 @@
-use twilight_model::channel::message::{Component, component::ActionRow};
+use twilight_model::channel::message::component::{ActionRow, ActionRowComponent};
 
 /// Create an action row from a builder.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -15,7 +15,7 @@ impl ActionRowBuilder {
     }
 
     /// Add a component.
-    pub fn component(mut self, component: impl Into<Component>) -> Self {
+    pub fn component(mut self, component: impl Into<ActionRowComponent>) -> Self {
         self.0.components.push(component.into());
 
         self

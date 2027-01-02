@@ -55,7 +55,9 @@ pub struct MessageSnapshotFields {
 #[cfg(test)]
 mod tests {
     use super::{MessageSnapshot, MessageSnapshotFields};
-    use crate::channel::message::component::{ActionRow, Button, ButtonStyle, ComponentType};
+    use crate::channel::message::component::{
+        ActionRow, ActionRowComponent, Button, ButtonStyle, ComponentType,
+    };
     use crate::channel::message::sticker::StickerFormatType;
     use crate::channel::message::{Component, MessageSticker, MessageType};
     use crate::{channel::Attachment, id::Id, util::Timestamp};
@@ -191,7 +193,7 @@ mod tests {
                 }],
                 components: vec![Component::ActionRow(ActionRow {
                     id: None,
-                    components: Vec::from([Component::Button(Button {
+                    components: Vec::from([ActionRowComponent::Button(Button {
                         id: None,
                         custom_id: Some("button-1".to_owned()),
                         disabled: false,
